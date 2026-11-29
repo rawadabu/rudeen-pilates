@@ -63,7 +63,9 @@ export function ClientApp() {
   const [openPlan, setOpenPlan] = useState<Plan | null>(null)
   // v1.9: are notifications on, on this device? Known from the start, so the
   // question after a booking can be asked without waiting.
-  usePush(lang)
+  // v1.12: and, signed in on a phone that allows them, the server is told this
+  // phone's address again at every opening.
+  usePush(lang, user?.id ?? null)
   const [pushAsk, setPushAsk] = useState(false)
   const closePushAsk = useCallback(() => setPushAsk(false), [])
 

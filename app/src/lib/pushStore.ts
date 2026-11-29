@@ -4,7 +4,7 @@
  *  comes back to the front. */
 import { useEffect, useSyncExternalStore } from 'react'
 import { api } from './api'
-import { canOpenSettings, enablePush, getPushState, type PushState } from './push'
+import { canOpenSettings, currentPush, enablePush, getPushState, markRegistered, savedLately, type PushState } from './push'
 
 export type PushView = { state: PushState | 'loading'; busy: boolean }
 type Lang = 'he' | 'ar'
@@ -12,6 +12,10 @@ type Lang = 'he' | 'ar'
 let view: PushView = { state: 'loading', busy: false }
 let lang: Lang = 'he'
 let started = false
+/** who is signed in on this device (null = nobody) */
+let who: string | null = null
+let keeping = false
+let asked = 0
 const subs = new Set<() => void>()
 const set = (patch: Partial<PushView>) => {
   view = { ...view, ...patch }
@@ -22,8 +26,10 @@ const set = (patch: Partial<PushView>) => {
 export const pushNow = (): PushView => view
 
 export async function refreshPush(): Promise<PushState> {
+  const mine = ++asked
   const s = await getPushState().catch(() => 'unsupported' as PushState)
-  set({ state: s })
+  // an older answer that arrives late must not undo a newer one
+  if (mine === asked) set({ state: s })
   return s
 }
 
@@ -40,10 +46,38 @@ export async function turnOnPush(l: Lang): Promise<'on' | 'refused' | 'network'>
     return 'refused'
   }
   const ok = await api.savePushSubscription(sub, l).catch(() => false)
-  set({ busy: false })
-  if (!ok) return 'network'
-  set({ state: 'on' })
+  if (!ok) {
+    set({ busy: false })
+    // not "on": the server does not have this device, so the card stays
+    await refreshPush()
+    return 'network'
+  }
+  markRegistered(sub.endpoint, who ?? '')
+  set({ busy: false, state: 'on' })
   return 'on'
+}
+
+/** v1.12 — a phone that allows notifications tells the server its address
+ *  again whenever the app opens or comes back to the front, for whoever is
+ *  signed in, without asking the person anything. Until now it was told once,
+ *  at the "turn on" tap; whatever went wrong after that (signed out and in, a
+ *  new phone, a save that failed, an address Apple retired and the server
+ *  dropped) left the app showing "on" and the person without reminders. An
+ *  address that did not change is told again only after a few hours. */
+export async function keepPushRegistered(): Promise<void> {
+  const user = who
+  if (!user || keeping || view.busy) return
+  keeping = true
+  try {
+    const sub = await currentPush().catch(() => null)
+    if (!sub || who !== user || savedLately(sub.endpoint, user)) return
+    const ok = await api.savePushSubscription(sub, lang).catch(() => false)
+    if (!ok || who !== user) return
+    markRegistered(sub.endpoint, user)
+    await refreshPush()
+  } finally {
+    keeping = false
+  }
 }
 
 async function onResume() {
@@ -52,6 +86,7 @@ async function onResume() {
   // Back from the phone's Settings with notifications switched on there:
   // finish the registration, the person should not have to tap again.
   if (was === 'denied' && now === 'off' && canOpenSettings()) turnOnPush(lang)
+  else keepPushRegistered()
 }
 
 function start() {
@@ -68,10 +103,17 @@ const subscribe = (f: () => void) => {
   return () => subs.delete(f)
 }
 
-export function usePush(l: Lang): PushView {
+/** `user`: the screen that knows who is signed in passes their id (null =
+ *  nobody); the cards, which do not know, leave it out. */
+export function usePush(l: Lang, user?: string | null): PushView {
   useEffect(() => {
     lang = l
     start()
   }, [l])
+  useEffect(() => {
+    if (user === undefined) return
+    who = user
+    if (user) keepPushRegistered()
+  }, [user])
   return useSyncExternalStore(subscribe, pushNow)
 }

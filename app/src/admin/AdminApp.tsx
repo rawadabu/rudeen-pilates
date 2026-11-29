@@ -3,6 +3,7 @@ import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 import { OtpPanel } from '../components/OtpPanel'
 import { PushCard } from '../components/PushCard'
+import { usePush } from '../lib/pushStore'
 import { Sheet } from '../components/Sheet'
 import {
   Empty, ErrLine, Field, PrimaryBtn, RetryBox, SectionTitle, fmtShort, inputStyle, longDate,
@@ -40,6 +41,8 @@ export function AdminApp() {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [profile, setProfile] = useState<Profile | null>(null)
   const [authReady, setAuthReady] = useState(false)
+  // v1.12: the admin's own phone, too, tells the server its address at every opening
+  usePush(lang, user?.id ?? null)
 
   const [tab, setTab] = useState<Tab>('sched')
   const [week, setWeek] = useState(0)

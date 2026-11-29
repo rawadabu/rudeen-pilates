@@ -103,6 +103,13 @@ the subscriptions from an admin screen. Hebrew and Arabic, right to left.
   tests use `awayAndBack()` instead of a bare `visibilitychange` event.
 - **The demo backend signs every phone in as the same person**, so per-client
   notices cannot be checked on the demo screens. The database tests cover them.
+- **A phone told the server its notification address once**, at the "turn
+  on" tap. After a sign-out and sign-in, a new phone, a save that failed or
+  an address Apple retired, the app went on showing "on" and the server had
+  nothing to send to: two clients got no reminders. A phone that allows
+  notifications now tells the server at every opening (v1.12,
+  `keepPushRegistered` in `lib/pushStore.ts`), and "on" means the server has
+  it.
 - **A pasted command with a placeholder file name was run as is**
   (`AuthKey_XXXXXXXXXX.p8`). Give the owner commands that work unedited.
 
@@ -121,6 +128,13 @@ the subscriptions from an admin screen. Hebrew and Arabic, right to left.
   stretches a one-month subscription by up to five weeks. Seen in the local
   copy on 2026-11-15; not changed, because it may be intended.
 - Never checked on a real iPhone: the "Open Settings" button
-  (`app-settings:`), and the wording of the half-hour reminder as delivered.
+  (`app-settings:`), the wording of the half-hour reminder as delivered, and
+  the registration at every opening (v1.12): no test here can ask Apple for
+  a phone's address.
+- A reminder goes to the account that holds the booking. Somebody the studio
+  added by hand without an account, or who has two accounts (the studio's
+  under one number, her own under another), gets none on her phone. The bell
+  in the admin's client list says whether the server has a phone for that
+  account.
 - The form that opens a subscription starts at 8 sessions / ₪300, which is
   not one of the studio's packages.

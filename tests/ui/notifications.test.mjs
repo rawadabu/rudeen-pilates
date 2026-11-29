@@ -76,6 +76,74 @@ test('client: asked after a booking, and the way back after refusing', { skip: c
   finish()
 })
 
+// v1.12. Two clients had notifications "on" in the app and got no reminder:
+// the app told the server a phone's address once, at the "turn on" tap, and
+// never again. A phone that allows notifications now tells it at every
+// opening. The phone is faked here too: `allowed` = its own switch for the app
+// is on, `endpoint` = the address it gives out right now.
+test('a phone that allows notifications tells the server its address at every opening', { skip: chromeMissing() ?? false }, async () => {
+  const { ok, finish } = checks()
+  const d = await demo()
+  const told = () => d.js(`const m = await import('/src/lib/demo.ts'); return [...m.demoPushSaves]`)
+  const marker = () => d.js(`return JSON.parse(localStorage.getItem('push_saved') || 'null')`)
+  const signIn = async () => { await d.js(`const m = await import('/src/lib/api.ts'); const P = '+972503337328'; await m.api.sendOtp(P); await m.api.verifyOtp(P, '123456')`); await sleep(1200) }
+  try {
+    // --- A. the app shows "on", the server does not have the phone
+    await d.open('#/', { lang: 'ar', health: true, pushFake: { state: 'on', ios: true, allowed: true, endpoint: 'apns:AAA' } })
+    let s = await told()
+    ok('A opening the app tells the server this phone, once, without a tap', s.length === 1 && s[0] === 'apns:AAA', JSON.stringify(s))
+    ok('A and nothing is asked of the person', !(await d.text()).includes(T.card) && !(await d.text()).includes(T.ask))
+    await d.awayAndBack()
+    ok('A back a moment later with the same address: not told again', (await told()).length === 1, JSON.stringify(await told()))
+
+    // --- B. the phone's address changed (a new iPhone restored from a backup, the app installed again)
+    await d.awayAndBack(`window.__pushFake.endpoint = 'apns:BBB'`)
+    s = await told()
+    ok('B a new address is told at once', s.length === 2 && s[1] === 'apns:BBB', JSON.stringify(s))
+
+    // --- C. the same address, hours later (the server may have dropped it in between)
+    await d.js(`const m = JSON.parse(localStorage.getItem('push_saved')); m.at -= 7 * 3600000; localStorage.setItem('push_saved', JSON.stringify(m))`)
+    await d.awayAndBack()
+    s = await told()
+    ok('C after some hours the same address is told again', s.length === 3 && s[2] === 'apns:BBB', JSON.stringify(s))
+
+    // --- D. the server cannot be reached: tried again by itself at the next opening
+    await d.js(`const m = await import('/src/lib/api.ts'); window.__realSave = m.api.savePushSubscription; m.api.savePushSubscription = async () => false`)
+    await d.awayAndBack(`window.__pushFake.endpoint = 'apns:CCC'`)
+    let m = await marker()
+    ok('D a save that failed is not remembered as done', m && m.e === 'apns:BBB', JSON.stringify(m))
+    await d.js(`const m = await import('/src/lib/api.ts'); m.api.savePushSubscription = window.__realSave`)
+    await d.awayAndBack()
+    s = await told(); m = await marker()
+    ok('D the next opening tells the server, and now remembers', s[s.length - 1] === 'apns:CCC' && m.e === 'apns:CCC', JSON.stringify({ s, m }))
+
+    // --- E. signed out, then in again on the same phone
+    await d.nav('الحساب'); await d.click('تسجيل الخروج', { wait: 900 })
+    const before = (await told()).length
+    ok('E sign-out forgets the phone', (await marker()) === null, JSON.stringify(await marker()))
+    await d.awayAndBack()
+    ok('E signed out: nobody to register the phone for, nothing is told', (await told()).length === before, JSON.stringify(await told()))
+    await signIn()
+    s = await told()
+    ok('E signing in again registers the phone by itself', s.length === before + 1 && s[s.length - 1] === 'apns:CCC', JSON.stringify(s))
+    await d.nav(T.home)
+    ok('E and the home screen has no "turn on" card to miss', !(await d.text()).includes(T.card))
+
+    // --- F. a phone that does not allow notifications: nothing is told; and "turn on" counts only once the server has it
+    await d.open('#/', { lang: 'ar', health: true, pushFake: { state: 'off', ios: true, grant: true } })
+    ok('F not allowed: nothing is told, the card is there', (await told()).length === 0 && (await d.text()).includes(T.card), JSON.stringify(await told()))
+    await d.js(`const m = await import('/src/lib/api.ts'); window.__realSave = m.api.savePushSubscription; m.api.savePushSubscription = async () => false`)
+    await d.click('تفعيل', { wait: 900 })
+    ok('F the person says yes but the save fails: the card stays, the app does not say "on"', (await d.text()).includes(T.card) && (await marker()) === null, (await d.text()).slice(0, 300))
+    await d.js(`const m = await import('/src/lib/api.ts'); m.api.savePushSubscription = window.__realSave`)
+    await d.awayAndBack()
+    s = await told()
+    ok('F at the next opening it is registered without another tap', s.length === 1 && s[0] === 'apns:dev-preview' && !(await d.text()).includes(T.card), JSON.stringify(s))
+    ok('no script errors', d.errors.length === 0, d.errors.join(' | '))
+  } finally { d.stop() }
+  finish()
+})
+
 test('admin: a bell per client, a count and a filter', { skip: chromeMissing() ?? false }, async () => {
   const { ok, finish } = checks()
   const d = await demo()

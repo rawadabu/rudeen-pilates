@@ -246,6 +246,9 @@ const packToApi = (p: DPack): Pack => ({
   price_ils: p.price, note: p.note,
 })
 
+/** every device address the demo "server" was told, in order (the screen tests read it) */
+export const demoPushSaves: string[] = []
+
 export const demoApi: Api = {
   demo: true,
 
@@ -770,6 +773,6 @@ export const demoApi: Api = {
 
   // ---------- shared ----------
   subscribeChanges(cb) { changeListeners.add(cb); return () => changeListeners.delete(cb) },
-  async savePushSubscription() { return true },
+  async savePushSubscription(sub) { demoPushSaves.push(sub.endpoint); return true },
   async deletePushSubscription() {},
 }

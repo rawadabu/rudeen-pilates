@@ -66,7 +66,7 @@ export async function demo() {
   const open = async (hash = '#/', { lang = 'he', pushFake = null, health = false } = {}) => {
     if (inject) await send('Page.removeScriptToEvaluateOnNewDocument', { identifier: inject })
     inject = (await send('Page.addScriptToEvaluateOnNewDocument', { source:
-      `${pushFake ? `window.__pushFake = ${JSON.stringify(pushFake)};` : ''} try { localStorage.setItem('lang', ${JSON.stringify(lang)}); localStorage.removeItem('push_ask_at') } catch {}` })).identifier
+      `${pushFake ? `window.__pushFake = ${JSON.stringify(pushFake)};` : ''} try { localStorage.setItem('lang', ${JSON.stringify(lang)}); localStorage.removeItem('push_ask_at'); localStorage.removeItem('push_saved') } catch {}` })).identifier
     await send('Page.navigate', { url: 'about:blank' }); await sleep(150)
     await send('Page.navigate', { url: site + '/' + hash }); await sleep(2000)
     const isDemo = await js(`const m = await import('/src/lib/api.ts'); const s = await import('/src/lib/supabase.ts'); return m.api.demo === true && s.supabase === null`)
