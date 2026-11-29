@@ -14,7 +14,8 @@ Every step marked **owner** needs the owner's go-ahead for this release.
 cd tests && npm test
 ```
 
-All four parts must pass (database, push function, app build, screens). If a
+All five parts must pass (database, push function, the iPhone build's own
+rules, app build, screens). If a
 change has no test, write one first. Then commit locally.
 
 If the change touches the database (a new patch, or anything about who may
@@ -81,8 +82,12 @@ scripts/push-to-github.sh --push   # after the owner says so
 
 It replays the new local commits onto a fresh clone of GitHub under the
 noreply identity, checks that no key or env file is going out, and pushes
-fast-forward. Pushing does not deploy the website. It is what Codemagic
-builds the iPhone app from.
+fast-forward. Pushing does not deploy the website.
+
+**A push that changes anything in `app/` starts the iPhone build by itself**
+(step 6) and puts it in TestFlight. Say so when asking the owner for the
+go: it is a go for both. Nothing reaches the clients' phones from that; a
+commit message with `[skip ci]` keeps a push from building.
 
 ## 5. Website — **owner**
 
@@ -95,15 +100,22 @@ The second command confirms the live site serves the new build. Do not sign
 in on the live site to check; tell the owner what to try and what a wrong
 press would do to real clients (cancelling a day really cancels it).
 
-## 6. iPhone app — **owner**, only for changes inside `app/`
+## 6. iPhone app — only for changes inside `app/`
 
-1. Once a version is live in the App Store, Apple refuses new builds for it:
-   raise `MARKETING_VERSION` in `app/ios/App/App.xcodeproj/project.pbxproj`
-   (two lines) and push that first.
-2. Codemagic → Start new build → branch `main` → workflow "iOS — TestFlight".
+1. The build starts by itself when the push of step 4 reaches GitHub `main`
+   (`codemagic.yaml`, workflow "iOS — TestFlight"), and lands in TestFlight
+   some minutes later. If none starts, see "Cloud builds" in
+   `NATIVE_GUIDE.md` (the webhook), or start it by hand: Codemagic → Start
+   new build → branch `main` → that workflow.
+2. The build gives itself its version number: one above the version that is
+   live in the App Store (`scripts/ios-version.mjs`; its first log line says
+   which and why). `MARKETING_VERSION` in the Xcode project is raised by hand
+   only for a jump, such as 2.0.
 3. On TestFlight, check what no test here can: notifications arrive, the
    wording of reminders, the "Open Settings" button.
-4. App Store Connect → new version → pick the build → submit for review.
+4. **owner**: App Store Connect → new version, with the number of step 2 →
+   pick the build → submit for review. This is the step that reaches the
+   clients, and it stays by hand on purpose (decided 2026-11-29).
 
 Database and push-function changes reach iPhone users without a new build.
 Screen changes do not.

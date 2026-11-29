@@ -80,11 +80,20 @@ Codemagic builds whatever is on GitHub, so upload every change there first.
       Codemagic then creates the certificate and provisioning profile itself.
 5. **Start new build** → pick the workflow. The APK / AAB / IPA download from
    the build page; the iOS workflow also lands in TestFlight. The build number
-   comes from Codemagic's build counter, so every upload is newer. The version
-   people see (1.0, 1.1, …) does not: once a version is live in the App Store,
-   Apple refuses new builds for it, so raise `MARKETING_VERSION` in
-   `app/ios/App/App.xcodeproj/project.pbxproj` (two lines) before the next
-   release. 1.0 = first release; 1.1 = requests off + class reminders (v1.6).
+   comes from Codemagic's build counter, so every upload is newer.
+6. **The iOS workflow starts by itself** when a change inside `app/` reaches
+   GitHub `main`; the Android ones wait for "Start new build". For that,
+   GitHub has to tell Codemagic about every push. Once: Codemagic → the app →
+   **Webhooks** tab → **Update webhook**. To see that it works: after a push,
+   that tab lists the delivery and a build appears. If the button is not
+   there, add it on GitHub: the repository → Settings → Webhooks → Add
+   webhook, payload URL `https://api.codemagic.io/hooks/` followed by the
+   app's id (the last part of the app's address in Codemagic), content type
+   JSON, event "Pushes".
+7. **The version people see** (1.2, 1.3, …) is set by the iOS build itself:
+   one above the version that is live in the App Store, because Apple refuses
+   a new build for a version that is already there
+   (`scripts/ios-version.mjs`). 1.2 is live since 2026-11-21.
 
 Free plan: 500 macOS build minutes a month; one build here takes ~5–15.
 

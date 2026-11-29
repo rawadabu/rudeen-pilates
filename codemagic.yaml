@@ -67,13 +67,37 @@ workflows:
   # Signed iOS build, uploaded to TestFlight. Needs the Apple Developer
   # Program, the app created in App Store Connect, and an App Store Connect API
   # key added in Codemagic under the name below.
+  #
+  # It starts by itself when a change to the app reaches GitHub `main` (it used
+  # to wait for "Start new build"). A push that touches only tests, notes or
+  # SQL builds nothing, and `[skip ci]` in a commit message skips it as well.
+  # It stops at TestFlight: sending a build to Apple's review, and with that to
+  # the clients, stays a step the owner takes in App Store Connect.
+  # GitHub has to tell Codemagic about a push: NATIVE_GUIDE.md → "Cloud builds".
   ios:
     name: iOS — TestFlight
     instance_type: mac_mini_m2
     max_build_duration: 45
     integrations:
       app_store_connect: Rudeen ASC key
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: 'main'
+          include: true
+          source: true
+      # a second push while a build runs: only the newer one is built
+      cancel_previous_builds: true
+    when:
+      changeset:
+        includes:
+          - 'app/'
+          - 'scripts/ios-version.mjs'
     environment:
+      vars:
+        # the app's number in the App Store (public: it is in the app's store link)
+        APP_APPLE_ID: 6819743404
       groups:
         - supabase
       ios_signing:
@@ -87,6 +111,8 @@ workflows:
         script: cd app && npx cap sync ios
       - name: Use the signing files Codemagic fetched
         script: xcode-project use-profiles
+      - name: Version (one above the version that is live in the App Store)
+        script: node scripts/ios-version.mjs
       - name: Build number (every TestFlight upload must be higher)
         script: |
           sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $BUILD_NUMBER;/" \

@@ -31,7 +31,9 @@ the subscriptions from an admin screen. Hebrew and Arabic, right to left.
 - Database: Supabase project `mmlzqwaskejxotnzocmf`.
 - iPhone app: on the App Store, bundle `com.rudeen.pilates`, built by
   Codemagic from GitHub `rawadabu/rudeen-pilates` (workflow `ios`). It carries
-  its own copy of the code: a website deploy does not change it.
+  its own copy of the code: a website deploy does not change it. The build
+  starts by itself when a push to GitHub changes `app/`, and stops at
+  TestFlight; submitting a build to Apple's review is the owner's step.
 
 ## Hard rules
 
@@ -62,7 +64,8 @@ the subscriptions from an admin screen. Hebrew and Arabic, right to left.
    `current_date` (the server runs on UTC).
 8. **Nothing goes out without the owner's word, each time:** pushing to
    GitHub, deploying the website, anything in Supabase, the App Store. A
-   yes for one release is not a yes for the next.
+   yes for one release is not a yes for the next. A push to GitHub that
+   changes `app/` also starts a TestFlight build: say so when asking.
 9. **Git.** Commits are by `rawadabu
    <73743660+rawadabu@users.noreply.github.com>`. This local repo has no
    remote and its history is not GitHub's; pushing goes through
